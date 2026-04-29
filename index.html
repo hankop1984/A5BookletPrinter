@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>A5 Booklet Printer</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<style>
+  :root {
+    --bg: #f7f3ec;
+    --paper: #fffdf7;
+    --ink: #2b2620;
+    --accent: #8b1a1a;
+    --accent-2: #b87333;
+    --muted: #7a6f60;
+    --line: #d9cfb8;
+    --ok: #2d6a3e;
+    --err: #8b1a1a;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    font-family: 'Georgia', 'Cambria', 'Times New Roman', serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.55;
+    min-height: 100vh;
+    padding: 40px 20px;
+  }
+
+  .container {
+    max-width: 720px;
+    margin: 0 auto;
+    background: var(--paper);
+    padding: 48px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.04);
+  }
+
+  header { text-align: center; margin-bottom: 32px; }
+  h1 {
+    font-size: 28px;
+    margin: 0 0 8px;
+    color: var(--accent);
+    font-weight: normal;
+    letter-spacing: 0.3px;
+  }
+  .subtitle {
+    font-style: italic;
+    color: var(--muted);
+    font-size: 15px;
+    margin: 0;
+  }
+  .divider {
+    border: none;
+    border-top: 1px solid var(--line);
+    margin: 24px 0;
+  }
+
+  .upload-zone {
+    display: block;
+    border: 2px dashed var(--line);
+    border-radius: 6px;
+    padding: 36px 24px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    background: #fbf8f1;
+  }
+  .upload-zone:hover, .upload-zone.dragover {
+    border-color: var(--accent-2);
+    background: #fef7e8;
+  }
+  .upload-zone.has-file {
+    border-style: solid;
+    border-color: var(--ok);
+    background: #f0f7ec;
+  }
+  .upload-icon { font-size: 32px; margin-bottom: 8px; }
+  .upload-text { font-size: 16px; margin: 4px 0; }
+  .upload-sub { font-size: 13px; color: var(--muted); }
+  #fileInput { display: none; }
+
+  .form-section { margin-top: 28px; }
+  .label {
+    display: block;
+    font-size: 14px;
+    color: var(--muted);
+    margin-bottom: 10px;
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+  }
+
+  .options { display: flex; flex-direction: column; gap: 10px; }
+  .option {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 14px 16px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+    background: #fdfaf3;
+  }
+  .option:hover { border-color: var(--accent-2); }
+  .option input[type="radio"] { margin-top: 4px; accent-color: var(--accent); }
+  .option-content { flex: 1; }
+  .option-title { font-size: 16px; font-weight: bold; margin-bottom: 2px; }
+  .option-desc { font-size: 13px; color: var(--muted); line-height: 1.45; }
+  .option input[type="radio"]:checked ~ .option-content .option-title {
+    color: var(--accent);
+  }
+
+  .button {
+    display: block;
+    width: 100%;
+    padding: 14px 20px;
+    margin-top: 24px;
+    border: none;
+    border-radius: 4px;
+    background: var(--accent);
+    color: white;
+    font-family: inherit;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+    letter-spacing: 0.5px;
+    transition: background 0.15s;
+  }
+  .button:hover:not(:disabled) { background: #6e1414; }
+  .button:disabled {
+    background: #c4b8a0;
+    cursor: not-allowed;
+  }
+
+  .progress {
+    margin-top: 20px;
+    height: 4px;
+    background: #e8dfc8;
+    border-radius: 2px;
+    overflow: hidden;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .progress.active { opacity: 1; }
+  .progress-fill {
+    height: 100%;
+    background: var(--accent-2);
+    width: 0;
+    transition: width 0.3s;
+  }
+  .status {
+    margin-top: 12px;
+    text-align: center;
+    font-size: 14px;
+    min-height: 20px;
+  }
+  .status.success { color: var(--ok); }
+  .status.error { color: var(--err); }
+
+  .info-box {
+    margin-top: 20px;
+    padding: 16px 20px;
+    background: #fbf6e8;
+    border-left: 3px solid var(--accent-2);
+    border-radius: 0 4px 4px 0;
+    font-size: 14px;
+    color: var(--muted);
+  }
+  .info-box strong { color: var(--ink); }
+
+  .ps-display {
+    margin-top: 14px;
+    padding: 10px 14px;
+    background: #f3ede0;
+    border-radius: 4px;
+    font-family: 'Courier New', monospace;
+    font-size: 12px;
+    color: var(--muted);
+    word-break: break-all;
+    display: none;
+  }
+  .ps-display.visible { display: block; }
+  .ps-toggle {
+    font-size: 13px;
+    color: var(--accent);
+    cursor: pointer;
+    text-decoration: underline;
+    background: none;
+    border: none;
+    padding: 0;
+    margin-top: 12px;
+    font-family: inherit;
+  }
+
+  footer {
+    text-align: center;
+    margin-top: 36px;
+    padding-top: 20px;
+    border-top: 1px solid var(--line);
+    font-size: 12px;
+    color: var(--muted);
+  }
+  footer a { color: var(--accent); text-decoration: none; }
+  footer a:hover { text-decoration: underline; }
+
+  @media (max-width: 600px) {
+    body { padding: 20px 12px; }
+    .container { padding: 28px 20px; }
+    h1 { font-size: 22px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <h1>A5 Booklet Printer</h1>
+    <p class="subtitle">Reorder and impose a PDF for A5 booklet printing</p>
+  </header>
+
+  <hr class="divider">
+
+  <label for="fileInput" class="upload-zone" id="dropZone">
+    <div class="upload-icon">📄</div>
+    <div class="upload-text" id="uploadText">Drop a PDF here, or click to choose</div>
+    <div class="upload-sub" id="uploadSub">Multiple of 4 pages — blanks added automatically</div>
+  </label>
+  <input type="file" id="fileInput" accept="application/pdf">
+
+  <div class="form-section">
+    <span class="label">Choose a format</span>
+    <div class="options">
+
+      <label class="option">
+        <input type="radio" name="mode" value="booklet" checked>
+        <div class="option-content">
+          <div class="option-title">A5 booklet</div>
+          <div class="option-desc">
+            Print double-sided, fold the stack down the middle. (or cut in half)
+            Pad to multiples of 4.
+          </div>
+        </div>
+      </label>
+
+      <label class="option">
+        <input type="radio" name="mode" value="a5_2up">
+        <div class="option-content">
+          <div class="option-title">A5 booklet 2-on-1</div>
+          <div class="option-desc">
+            Two A5 booklets per A4 sheet. Cut every A4 down the middle to obtain two booklets.
+            Pad to multiples of 4.
+          </div>
+        </div>
+      </label>
+
+    </div>
+  </div>
+
+  <button class="button" id="btnGenerate" disabled>Generate Booklet PDF</button>
+
+  <div class="progress" id="progressBar">
+    <div class="progress-fill" id="progressFill"></div>
+  </div>
+
+  <div class="status" id="statusText"></div>
+
+  <button class="ps-toggle" id="psToggle" style="display:none;">Show print string</button>
+  <div class="ps-display" id="psValue"></div>
+
+  <div class="info-box">
+    <strong>How to print:</strong> open the resulting PDF and print double-sided
+    (<em>flip on short edge</em>) at 100&nbsp;% scale, no shrink-to-fit.
+    For <em>A5 booklet</em> fold the printed stack in half — for longer booklets, fold each gathering of sheets together rather than the whole stack at once.
+    For <em>A5 booklet 2-on-1</em> cut every A4 down the middle and you have two A5 booklet stacks ready to staple — no folding needed.
+  </div>
+
+  <footer>
+    Longchen Nyingtik Project · based on the original FormatStringPrint Windows tool<br>
+    Built with <a href="https://pdf-lib.js.org/" target="_blank">pdf-lib</a>
+  </footer>
+</div>
+
+<script>
+const { PDFDocument, degrees } = PDFLib;
+
+const fileInput   = document.getElementById('fileInput');
+const dropZone    = document.getElementById('dropZone');
+const uploadText  = document.getElementById('uploadText');
+const uploadSub   = document.getElementById('uploadSub');
+const btnGenerate = document.getElementById('btnGenerate');
+const progressBar = document.getElementById('progressBar');
+const progressFill= document.getElementById('progressFill');
+const statusText  = document.getElementById('statusText');
+const psToggle    = document.getElementById('psToggle');
+const psValue     = document.getElementById('psValue');
+
+let currentFile = null;
+let lastPrintString = '';
+
+// ─── File handling ───
+fileInput.addEventListener('change', e => handleFile(e.target.files[0]));
+['dragenter','dragover'].forEach(ev =>
+  dropZone.addEventListener(ev, e => { e.preventDefault(); dropZone.classList.add('dragover'); })
+);
+['dragleave','drop'].forEach(ev =>
+  dropZone.addEventListener(ev, e => { e.preventDefault(); dropZone.classList.remove('dragover'); })
+);
+dropZone.addEventListener('drop', e => {
+  const f = e.dataTransfer.files[0];
+  if (f) handleFile(f);
+});
+
+function handleFile(file) {
+  if (!file) return;
+  if (file.type !== 'application/pdf') {
+    setStatus('Please choose a PDF file.', 'error');
+    return;
+  }
+  currentFile = file;
+  uploadText.textContent = file.name;
+  uploadSub.textContent  = `${(file.size / 1024).toFixed(0)} KB · ready`;
+  dropZone.classList.add('has-file');
+  btnGenerate.disabled = false;
+  setStatus('');
+  psToggle.style.display = 'none';
+  psValue.classList.remove('visible');
+}
+
+// ─── Print-string algorithms (decompiled from FormatStringPrint.exe) ───
+
+// radioBooklet: A5 booklet, multiple of 4, traditional saddle-stitch imposition
+function bookletPrintString(n) {
+  if (n % 4 !== 0 || n < 3) {
+    n = Math.floor((n + 4) / 4) * 4;
+  }
+  const half = n / 2;
+  let high = n;
+  let low  = 1;
+  const order = [];
+  while (low < half) {
+    order.push(high, low, low + 1, high - 1);
+    high -= 2;
+    low  += 2;
+  }
+  return { n, order };
+}
+
+// radioButtonA5: A5 booklet 2-on-1, multiple of 4, sequential 2-up
+function a5_2upPrintString(n) {
+  if (n % 4 !== 0 || n < 3) {
+    n = Math.floor((n + 4) / 4) * 4;
+  }
+  const half = n / 2;
+  const order = [];
+  for (let i = 0; i < half / 2; i++) {
+    order.push(2*i + 1, 2*i + half + 1, 2*i + half + 2, 2*i + 2);
+  }
+  return { n, order };
+}
+
+// ─── Main generate function ───
+btnGenerate.addEventListener('click', generate);
+
+async function generate() {
+  if (!currentFile) return;
+
+  btnGenerate.disabled = true;
+  setStatus('Reading PDF…');
+  progressBar.classList.add('active');
+  setProgress(5);
+
+  try {
+    const arrayBuf = await currentFile.arrayBuffer();
+    const srcDoc   = await PDFDocument.load(arrayBuf);
+    const origCount= srcDoc.getPageCount();
+
+    setProgress(15);
+    setStatus(`Loaded ${origCount} pages…`);
+
+    const mode = document.querySelector('input[name="mode"]:checked').value;
+    const algo = (mode === 'a5_2up') ? a5_2upPrintString : bookletPrintString;
+    const { n: paddedN, order } = algo(origCount);
+
+    lastPrintString = order.join(',');
+    psToggle.style.display = 'inline-block';
+    psToggle.textContent = 'Show print string';
+    psValue.textContent  = lastPrintString;
+
+    setStatus(`Padding to ${paddedN} pages, reordering…`);
+    setProgress(30);
+
+    // Build padded PDF: copy source pages 0..origCount-1, then add (paddedN - origCount) blanks
+    // We need every page to have a Contents stream so embedPage works.
+    // Use the size of the first source page for blanks (fallback to A5).
+    const padded = await PDFDocument.create();
+    const copied = await padded.copyPages(srcDoc, srcDoc.getPageIndices());
+    copied.forEach(p => padded.addPage(p));
+
+    // Determine blank size: same as first page
+    const firstPage = padded.getPage(0);
+    const { width: bw, height: bh } = firstPage.getSize();
+
+    for (let i = origCount; i < paddedN; i++) {
+      const blank = padded.addPage([bw, bh]);
+      // Force a Contents stream by drawing an invisible white rectangle
+      blank.drawRectangle({
+        x: 0, y: 0, width: bw, height: bh,
+        color: PDFLib.rgb(1, 1, 1),
+        opacity: 0,
+      });
+    }
+
+    setProgress(45);
+    setStatus('Reordering pages…');
+
+    // Build reordered doc according to print string (1-indexed)
+    const reordered = await PDFDocument.create();
+    const reorderedPages = await reordered.copyPages(
+      padded,
+      order.map(i => i - 1)
+    );
+    reorderedPages.forEach(p => reordered.addPage(p));
+
+    setProgress(60);
+
+    let finalDoc;
+
+    {
+      // Both Mode 1 (booklet) and Mode 2 (2-on-1) impose 2 pages per A4 landscape side,
+      // left half and right half. The only difference is the print string used to
+      // reorder the pages — Mode 1 sequences them so a folded stack reads in order,
+      // Mode 2 sequences them so cutting each A4 in half yields two A5 booklet stacks.
+      // A4 landscape = 841.890 × 595.276 pt
+      const A4_W = 841.890;
+      const A4_H = 595.276;
+
+      finalDoc = await PDFDocument.create();
+      const totalReordered = reordered.getPageCount();
+      const numSheets = Math.ceil(totalReordered / 2);
+
+      const embeds = [];
+      for (let i = 0; i < totalReordered; i++) {
+        embeds.push(await finalDoc.embedPage(reordered.getPage(i)));
+      }
+
+      for (let s = 0; s < numSheets; s++) {
+        const sheet = finalDoc.addPage([A4_W, A4_H]);
+
+        const slotW = A4_W / 2;
+        const slotH = A4_H;
+        const leftEmbed  = embeds[s * 2];
+        const rightEmbed = embeds[s * 2 + 1];
+
+        for (const [embed, xOffset] of [[leftEmbed, 0], [rightEmbed, slotW]]) {
+          if (!embed) continue;
+          const pw = embed.width;
+          const ph = embed.height;
+          const scale = Math.min(slotW / pw, slotH / ph);
+          const drawW = pw * scale;
+          const drawH = ph * scale;
+          const dx = xOffset + (slotW - drawW) / 2;
+          const dy = (slotH - drawH) / 2;
+
+          sheet.drawPage(embed, { x: dx, y: dy, width: drawW, height: drawH });
+        }
+
+        if (s % 4 === 0) {
+          setProgress(60 + (s / numSheets) * 35);
+          await new Promise(r => setTimeout(r, 0));
+        }
+      }
+    }
+
+    setProgress(95);
+    setStatus('Saving PDF…');
+
+    const out = await finalDoc.save();
+    const blob = new Blob([out], { type: 'application/pdf' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+
+    const baseName = currentFile.name.replace(/\.pdf$/i, '');
+    const suffix = (mode === 'a5_2up') ? '_A5booklet_2on1.pdf' : '_A5booklet.pdf';
+    a.download = baseName + suffix;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+
+    setProgress(100);
+    setStatus(`Done — padded to ${paddedN} pages, imposed onto A4 landscape.`, 'success');
+
+  } catch (err) {
+    console.error(err);
+    setStatus('Error: ' + err.message, 'error');
+  } finally {
+    btnGenerate.disabled = false;
+    setTimeout(() => progressBar.classList.remove('active'), 1200);
+  }
+}
+
+// ─── UI helpers ───
+function setProgress(pct) { progressFill.style.width = pct + '%'; }
+function setStatus(msg, type) {
+  statusText.textContent = msg || '';
+  statusText.className = 'status' + (type ? ' ' + type : '');
+}
+
+psToggle.addEventListener('click', () => {
+  psValue.classList.toggle('visible');
+  psToggle.textContent = psValue.classList.contains('visible')
+    ? 'Hide print string' : 'Show print string';
+});
+</script>
+
+</body>
+</html>
